@@ -16,11 +16,35 @@ function hasWarnings(r: PreflightReport) {
   return r.missing.length > 0 || r.uncertain.length > 0 || r.lowRes.length > 0;
 }
 
-function NameList({ items }: { items: { id: string; name: string; dpi?: number }[] }) {
+function NameList({
+  items,
+  onOpen,
+}: {
+  items: { id: string; name: string; dpi?: number }[];
+  onOpen?: (id: string) => void;
+}) {
   const shown = items.slice(0, 12);
   return (
     <p className="mt-1 text-xs text-neutral-400">
-      {shown.map((i) => (i.dpi ? `${i.name} (${i.dpi} DPI)` : i.name)).join(", ")}
+      {shown.map((item, index) => (
+        <span key={item.id}>
+          {index > 0 ? ", " : ""}
+          {onOpen ? (
+            <button
+              type="button"
+              onClick={() => onOpen(item.id)}
+              className="underline decoration-neutral-600 underline-offset-2 hover:text-neutral-100 hover:decoration-neutral-300"
+              title={`Open ${item.name}`}
+            >
+              {item.dpi ? `${item.name} (${item.dpi} DPI)` : item.name}
+            </button>
+          ) : item.dpi ? (
+            `${item.name} (${item.dpi} DPI)`
+          ) : (
+            item.name
+          )}
+        </span>
+      ))}
       {items.length > shown.length ? ` and ${items.length - shown.length} more` : ""}
     </p>
   );
@@ -31,12 +55,14 @@ export function ExportPanel({
   order,
   orientation,
   onOrientationChange,
+  onOpenEntry,
   disabled,
 }: {
   year: number;
   order: SortOrder;
   orientation: Orientation;
   onOrientationChange: (o: Orientation) => void;
+  onOpenEntry?: (id: string) => void;
   disabled: boolean;
 }) {
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
@@ -116,13 +142,33 @@ export function ExportPanel({
           {phase.report.missing.length > 0 && (
             <div className="mt-3">
               <p>{phase.report.missing.length} without a poster (a placeholder with the title will be printed).</p>
-              <NameList items={phase.report.missing} />
+              <NameList
+                items={phase.report.missing}
+                onOpen={
+                  onOpenEntry
+                    ? (id) => {
+                        setPhase({ kind: "idle" });
+                        onOpenEntry(id);
+                      }
+                    : undefined
+                }
+              />
             </div>
           )}
           {phase.report.uncertain.length > 0 && (
             <div className="mt-3">
               <p>{phase.report.uncertain.length} uncertain TMDb match(es) not yet confirmed.</p>
-              <NameList items={phase.report.uncertain} />
+              <NameList
+                items={phase.report.uncertain}
+                onOpen={
+                  onOpenEntry
+                    ? (id) => {
+                        setPhase({ kind: "idle" });
+                        onOpenEntry(id);
+                      }
+                    : undefined
+                }
+              />
             </div>
           )}
           {phase.report.lowRes.length > 0 && (
@@ -131,7 +177,17 @@ export function ExportPanel({
                 {phase.report.lowRes.length} poster(s) below 200 DPI at the printed size ({phase.report.cellWidth} × {phase.report.cellHeight} px per
                 poster).
               </p>
-              <NameList items={phase.report.lowRes} />
+              <NameList
+                items={phase.report.lowRes}
+                onOpen={
+                  onOpenEntry
+                    ? (id) => {
+                        setPhase({ kind: "idle" });
+                        onOpenEntry(id);
+                      }
+                    : undefined
+                }
+              />
             </div>
           )}
           <div className="mt-4 flex justify-end gap-2">

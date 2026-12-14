@@ -5,6 +5,7 @@ import { api, postJson, streamProgress } from "@/lib/client";
 import { sortByWatched } from "@/lib/layout";
 import type { AppState, EntryView, ImportSummary, Orientation, SortOrder, YearStats, YearView } from "@/lib/types";
 import { ExportPanel } from "./ExportPanel";
+import { IssuePicker } from "./IssuePicker";
 import { PosterEditor } from "./PosterEditor";
 import { LargeGrid, PrintSheet } from "./PosterGrid";
 
@@ -234,6 +235,13 @@ export function FilmYearbook() {
   const editing = editingId ? (view?.entries.find((e) => e.id === editingId) ?? null) : null;
   const siblings = editing ? entries.filter((e) => e.filmKey === editing.filmKey) : [];
   const selectEntry = useCallback((e: EntryView) => setEditingId(e.id), []);
+  const openEntry = useCallback((id: string) => setEditingId(id), []);
+
+  const needsReview = useMemo(
+    () => entries.filter((e) => e.matchStatus === "uncertain" && !e.hasOverride),
+    [entries],
+  );
+  const missingPoster = useMemo(() => entries.filter((e) => !e.posterUrl), [entries]);
 
   const hasData = (state?.years.length ?? 0) > 0;
   const stats = view?.stats;
@@ -375,11 +383,23 @@ export function FilmYearbook() {
               </div>
 
               <div className="ml-auto flex items-center gap-3 text-neutral-500">
-                {stats && unresolved > 0 && <span>{unresolved} without poster</span>}
-                {stats && stats.uncertain > 0 && (
-                  <span className="flex items-center gap-1">
-                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400" /> {stats.uncertain} to review
-                  </span>
+                {missingPoster.length > 0 && (
+                  <IssuePicker
+                    entries={missingPoster}
+                    onOpen={openEntry}
+                    label={`${missingPoster.length} without poster`}
+                  />
+                )}
+                {needsReview.length > 0 && (
+                  <IssuePicker
+                    entries={needsReview}
+                    onOpen={openEntry}
+                    label={
+                      <>
+                        <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-400" /> {needsReview.length} to review
+                      </>
+                    }
+                  />
                 )}
                 {state?.tmdbConfigured && !sync && (
                   <button type="button" onClick={() => void runSync(year, true)} className="underline hover:text-neutral-200">
@@ -424,6 +444,7 @@ export function FilmYearbook() {
             order={order}
             orientation={orientation}
             onOrientationChange={setOrientation}
+            onOpenEntry={openEntry}
             disabled={!view || view.entries.length === 0 || Boolean(sync)}
           />
         </>
